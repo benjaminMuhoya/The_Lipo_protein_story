@@ -1,0 +1,16 @@
+# Participant-level data, generated results, and local environments
+/data/**
+!/data/metadata/
+!/data/metadata/clinical_composite_thresholds.csv
+/results/
+/logs/
+/.Rlib/
+/.r-lib/
+/.venv/
+.Rhistory
+.RData
+.Rproj.user/
+.DS_Store
+__pycache__/
+*.swp
+/Rplots.pdf

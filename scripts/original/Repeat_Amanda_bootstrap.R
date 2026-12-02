@@ -54,7 +54,7 @@ RAW_Data_for_NMR_ANALYSIS <- RAW_Data_for_NMR_ANALYSIS %>%
 #####################################################################################################
 colnames(RAW_Data_for_NMR_ANALYSIS)
 # Process all the Numeric ones - scale and remove outliers
-columns_to_process <- c(2,6:11, 13:64,67:192, 195:204) # Age, TL_108 , Diet Metrics included ...I excluded Ratios and factor
+columns_to_process <- c(6:11, 13:64,67:192, 195:204) # excluded Age based on Julien recommendation #TL_108 , Diet Metrics included ...I excluded Ratios and factor
 # Factor Columns
 RAW_Data_for_NMR_ANALYSIS$Sex <- as.factor(RAW_Data_for_NMR_ANALYSIS$Sex)
 table(RAW_Data_for_NMR_ANALYSIS$Sex)
@@ -345,7 +345,7 @@ bootstrap_formula_all <- function(biomarkers, dat, form, coef_keys,
 form_base <- y ~ Lifestyle + Sex + Age
 coef_base <- c("Lifestyle (Urban−Non_Urban)" = "LifestyleUrban",
                "Sex (Male−Female)" = "SexMale",
-               "Age (per unit)" = "Age")
+               "Age" = "Age")
 
 form_LxA <- y ~ Lifestyle * Age + Sex
 coef_LxA <- c(coef_base, "Lifestyle×Age" = "LifestyleUrban:Age")
@@ -365,15 +365,14 @@ TO_BOOT_STRAP <- Data_for_NMR_ANALYSIS %>%
   mutate(lifestyle_group_MW = factor(lifestyle_group_MW, levels = c("Non_Urban","Urban")),
          Sex = factor(Sex, levels = c("Female","Male")),
          Age = as.numeric(Age))
+names(TO_BOOT_STRAP)[10] <- "APOLIPOPROTEINS_A1_g/L"
+names(TO_BOOT_STRAP)[11] <- "APOLIPOPROTEIN_B_g/L"
 
+#biomarkers <- c("XL_HDL_C", "XL_HDL_CE","S_HDL_P", "M_HDL_P", "L_HDL_P", "XL_HDL_P")
 biomarkers <- c("Total.cholesterol.mg.dL.","HDL.cholesterol.mg.dL",
                 "LDL.cholesterol.mg.dL","Triglycerides.mg.dL",
-                "COLO_APOLIPOPROTEINS_A1_g/L", "COLO_APOLIPOPROTEIN_B_g/L",
-                "Non.HDL.mg.dL", "LBP_ELISA_Adjusted_dilutionFactor_finalConcentration_ug_ml",
-                "S_HDL_P", "M_HDL_P", "L_HDL_P", "XL_HDL_P",
-                "COLO_GLOBULIN_g/L", "COLO_C_REACTIVE_PROTEIN_mg/L",
-                "COLO_ALBUMIN_SERUM_g/L")
-#biomarkers <- names(TO_BOOT_STRAP)[9:204]
+                "APOLIPOPROTEINS_A1_g/L", "APOLIPOPROTEIN_B_g/L")
+#biomarkers <- names(TO_BOOT_STRAP)[189:192,10:11]
 all_models <- bind_rows(lapply(names(forms), function(m){
   bootstrap_formula_all(biomarkers, TO_BOOT_STRAP,
                         forms[[m]]$form, forms[[m]]$coef,
@@ -392,7 +391,7 @@ plot_terms_all <- function(tab) {
       Sig  = ifelse(prop_p_lt_0.05 >= 0.95, "*", ""),
       Term = factor(Term, levels = c(
         "Lifestyle (Urban−Non_Urban)", "Sex (Male−Female)",
-        "Age (per unit)", "Lifestyle×Age", "Lifestyle×Sex"
+        "Age", "Lifestyle×Age", "Lifestyle×Sex"
       ))
     )
   
@@ -479,6 +478,8 @@ plot_LxA <- function(bm, dat, by_sex = "Female") {
   ggplot(newd, aes(x = Age, y = fit, color = Lifestyle, fill = Lifestyle)) +
     geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.15, color = NA) +
     geom_line(linewidth = 1) +
+    scale_color_manual(values = LIFESTYLE_COLORS_EXTENDED) +
+    scale_fill_manual(values = LIFESTYLE_COLORS_EXTENDED) +
     labs(title = paste0(bm, " — Lifestyle × Age interaction"),
          x = "Age", y = "Predicted trait") +
     theme_minimal(base_size = 14) +
@@ -501,6 +502,7 @@ plot_LxS <- function(bm, dat) {
     geom_errorbar(aes(ymin = lwr, ymax = upr), width = 0.15,
                   position = position_dodge(width = 0.4)) +
     geom_line(position = position_dodge(width = 0.4)) +
+    scale_color_manual(values = LIFESTYLE_COLORS_EXTENDED) +
     labs(title = paste0(bm, " — Lifestyle × Sex interaction"),
          subtitle = paste("Age fixed at", round(A,2)),
          x = "Sex", y = "Predicted trait") +

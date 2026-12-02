@@ -1,0 +1,48 @@
+.local_file_arg <- grep("^--file=", commandArgs(FALSE), value=TRUE)
+.local_frame_files <- unlist(lapply(sys.frames(),function(x) if(is.null(x$ofile)) NA_character_ else x$ofile),use.names=FALSE)
+.local_frame_files <- .local_frame_files[!is.na(.local_frame_files)]
+.local_file <- if(length(.local_file_arg)) sub("^--file=", "", .local_file_arg[1]) else if(length(.local_frame_files)) tail(.local_frame_files,1) else ""
+.local_root <- Sys.getenv("JULY_2026_PIPELINE_ROOT", unset="")
+if (!file.exists(file.path(.local_root,"R","standalone_bootstrap.R"))) {
+  .local_candidates <- c(if(nzchar(.local_file)) dirname(dirname(normalizePath(.local_file,mustWork=FALSE))) else character(),getwd(),dirname(getwd()))
+  .local_root <- .local_candidates[file.exists(file.path(.local_candidates,"R","standalone_bootstrap.R"))][1]
+}
+if (is.na(.local_root)||!nzchar(.local_root)) stop("Cannot locate project root for 17_environmental_linkage.R",call.=FALSE)
+source(file.path(.local_root,"R","standalone_bootstrap.R"))
+standalone_initialize(require_nmr_data=FALSE)
+
+with_analysis_dir("environmental_linkage", {
+  ensure_dirs(c("figures","tables","plot_data","model_results","diagnostics"))
+  accel <- rio::import(project_path("data","raw","turkana_mvpa_8Mar2024.txt"))
+  utils::write.csv(data.frame(rows=nrow(accel),columns=ncol(accel)),file.path("diagnostics","accelerometer_input_dimensions.csv"),row.names=FALSE)
+  utils::write.csv(accel,file.path("tables","accelerometer_support_data.csv"),row.names=FALSE)
+  cohort <- rio::import(project_path("data","raw","framingham","THGP_database_TurkanaOnly_corrected_merged_2025-10-02.csv"))
+  meta <- rio::import(project_path("data","raw","framingham","cvd_risk_results_male_female.csv"))
+  assert_columns(cohort,c("Unique.ID","Sampling.location","MW_scores_lifestyle"),"environment cohort")
+  coord_cols <- intersect(c("Standardized_name","Y_latitude","X_longitude","county"),names(meta))
+  if (!all(c("Standardized_name","Y_latitude","X_longitude") %in% coord_cols)) stop("Metadata lacks standardized location coordinates")
+  norm_name <- function(x) stringr::str_squish(stringr::str_replace_all(stringi::stri_trans_general(tolower(x),"Latin-ASCII"),"[^a-z0-9]+"," "))
+  key <- meta |> dplyr::select(dplyr::all_of(coord_cols)) |> dplyr::filter(!is.na(Standardized_name)) |> dplyr::mutate(name_clean=norm_name(Standardized_name)) |> dplyr::distinct(name_clean,.keep_all=TRUE)
+  participants <- cohort |> dplyr::transmute(Unique.ID,Sampling.location,lifestyle_group_MW=standardize_lifestyle(MW_scores_lifestyle),name_clean=norm_name(Sampling.location))
+  name_matches <- purrr::map_dfr(unique(participants$name_clean), function(nm) {
+    if (is.na(nm) || nm=="") return(data.frame(name_clean=nm,matched_name=NA_character_,match_distance=NA_real_))
+    distances <- stringdist::stringdist(nm,key$name_clean,method="jw")
+    j <- which.min(distances)
+    data.frame(name_clean=nm,matched_name=if(distances[j] <= .10) key$name_clean[j] else NA_character_,match_distance=distances[j])
+  })
+  linked <- participants |> dplyr::left_join(name_matches,by="name_clean") |> dplyr::left_join(key,by=c("matched_name"="name_clean"))
+  utils::write.csv(linked,file.path("tables","location_reconciliation_all_participants.csv"),row.names=FALSE)
+  utils::write.csv(linked |> dplyr::filter(is.na(Standardized_name)|is.na(Y_latitude)|is.na(X_longitude)),file.path("diagnostics","location_reconciliation_missing_name_or_coordinates.csv"),row.names=FALSE)
+  temp <- readr::read_csv(project_path("data","raw","environmental","participants_with_temp.csv"),show_col_types=FALSE)
+  utils::write.csv(temp,file.path("plot_data","participant_temperature_linkage.csv"),row.names=FALSE)
+  temp_summary <- temp |> dplyr::filter(!is.na(Standardized_name),!is.na(t2m_C)) |> dplyr::group_by(Standardized_name) |> dplyr::summarise(N=dplyr::n(),mean_temperature=mean(t2m_C),sd_temperature=sd(t2m_C),min_temperature=min(t2m_C),max_temperature=max(t2m_C),.groups="drop")
+  utils::write.csv(temp_summary,file.path("tables","temperature_by_standardized_location_summary.csv"),row.names=FALSE)
+  validation <- rio::import(project_path("data","raw","environmental","temperature.csv")); names(validation)[c(4,5)] <- c("HEAT","HEAT_2m")
+  df_heat <- temp |> dplyr::filter(!is.na(t2m_C)) |> dplyr::group_by(Unique.ID) |> dplyr::summarise(HEAT_pipeline=mean(t2m_C),.groups="drop")
+  paired <- dplyr::inner_join(df_heat,validation |> dplyr::select(Unique.ID,HEAT_2m) |> dplyr::group_by(Unique.ID) |> dplyr::summarise(HEAT_2m=mean(HEAT_2m,na.rm=TRUE),.groups="drop"),by="Unique.ID") |> tidyr::drop_na()
+  tests <- dplyr::bind_rows(broom::tidy(cor.test(paired$HEAT_pipeline,paired$HEAT_2m,method="pearson")) |> dplyr::mutate(method_name="Pearson"),broom::tidy(cor.test(paired$HEAT_pipeline,paired$HEAT_2m,method="spearman",exact=FALSE)) |> dplyr::mutate(method_name="Spearman"))
+  utils::write.csv(paired,file.path("plot_data","heat_validation_paired_data.csv"),row.names=FALSE); utils::write.csv(tests,file.path("model_results","heat_validation_correlations.csv"),row.names=FALSE)
+  p <- ggplot2::ggplot(paired,ggplot2::aes(HEAT_pipeline,HEAT_2m))+ggplot2::geom_point(alpha=.6,color="#7B2CBF")+ggplot2::geom_abline(slope=1,intercept=0,linetype="dashed")+ggplot2::geom_smooth(method="lm",se=FALSE,color="black")+theme_publication()+ggplot2::theme(panel.grid=ggplot2::element_blank(),panel.border=ggplot2::element_rect(fill=NA,color="black"))+ggplot2::labs(x="Pipeline temperature (°C)",y="Validation HEAT_2m (°C)")
+  ggplot2::ggsave(file.path("figures","heat_pipeline_vs_validation.png"),p,width=6,height=5,dpi=300)
+})
+write_analysis_manifest("environmental_linkage", "NMR_2025.R retained environmental linkage; partial pending temperature inputs")

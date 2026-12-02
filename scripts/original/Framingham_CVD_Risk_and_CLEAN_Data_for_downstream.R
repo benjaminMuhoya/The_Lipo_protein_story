@@ -192,7 +192,7 @@ contrast_labels <- data.frame(
               "OR = 0.65, p < 0.001"))
 
 # Define the color mapping
-lifestyle_colors <- c("PeriUrban" = "green", "Urban" = "#FC8D62", "Pastoralist" = "#8DA0CB")
+lifestyle_colors <- LIFESTYLE_COLORS_EXTENDED
 ggplot(emm_df, aes(x = MW_scores_lifestyle, y = prob, fill = MW_scores_lifestyle)) +
   geom_col(width = 0.6) +
   geom_errorbar(aes(ymin = asymp.LCL, ymax = asymp.UCL), width = 0.2) +

@@ -1,0 +1,63 @@
+---
+title: "Publication plots"
+output: md_document
+---
+
+## Lifestyle Distribution of PCA Participants
+
+**Figure caption.** Lifestyle distribution of participants retained in the LD-pruned PCA after first- and second-degree relatedness filtering and matched to a lifestyle classification (Rural, n = 359; Urban, n = 517).
+
+```{r pca-lifestyle-distribution, echo=TRUE, message=FALSE, warning=FALSE}
+pca_file <- "genotype_PCA/PCA_04_LDpruned_first_second_degree_removed.eigenvec"
+lifestyle_file <- "Lifestyle_distribution/plot_data/rural_urban_analysis_group_plot_data.csv"
+plot_file <- "pca_lifestyle_distribution.png"
+
+pca <- read.delim(pca_file, check.names = FALSE)
+names(pca)[1] <- "FID"
+lifestyle <- read.csv(lifestyle_file, stringsAsFactors = FALSE)
+
+plot_data <- merge(
+  pca["IID"], lifestyle,
+  by.x = "IID", by.y = "Unique.ID",
+  all = FALSE
+)
+
+counts <- table(factor(plot_data$Lifestyle, levels = c("Rural", "Urban")))
+stopifnot(
+  nrow(pca) == 963L,
+  sum(counts) == 876L,
+  identical(unname(as.integer(counts)), c(359L, 517L))
+)
+
+png(plot_file, width = 6, height = 5, units = "in", res = 300, type = "cairo")
+par(
+  family = "Helvetica",
+  mar = c(5.2, 5.2, 3.4, 1.2),
+  las = 1
+)
+
+bars <- barplot(
+  counts,
+  col = c("#B85C42", "#3F64A8"),
+  border = NA,
+  ylim = c(0, 600),
+  main = "Lifestyle Distribution of PCA Participants",
+  xlab = "Lifestyle group",
+  ylab = "Number of participants",
+  cex.names = 1.35,
+  cex.axis = 1.2,
+  cex.lab = 1.35,
+  cex.main = 1.35,
+  font.main = 2
+)
+
+text(
+  bars, counts,
+  labels = counts,
+  pos = 3,
+  cex = 1.2,
+  family = "Helvetica"
+)
+
+dev.off()
+```
