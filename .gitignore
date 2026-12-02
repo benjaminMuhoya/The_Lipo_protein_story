@@ -4,6 +4,11 @@
 !/data/metadata/clinical_composite_thresholds.csv
 /results/
 /logs/
+/PUBLICATION_folder/All_raw_data/
+/Meta_analysis_lipos/*.csv
+/*.csv
+!/Nightingale_NMR_metabolite_name_key.csv
+/turkana_apoe_*.txt
 /.Rlib/
 /.r-lib/
 /.venv/

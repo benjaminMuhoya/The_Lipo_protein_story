@@ -146,7 +146,7 @@ save_publication_plot(
 
 ordered_output <- plot_data |>
   mutate(Food_label = as.character(Food_label)) |>
-  select(
+  dplyr::select(
     Plot_order, Food, Food_label, SMD, Direction,
     everything(), -Urban_minus_Rural
   )

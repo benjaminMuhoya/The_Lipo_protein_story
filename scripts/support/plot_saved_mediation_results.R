@@ -2,8 +2,11 @@
 # source or run either mediation analysis module.
 .file_arg <- grep("^--file=",commandArgs(FALSE),value=TRUE)
 .script_path <- if(length(.file_arg)) normalizePath(sub("^--file=","",.file_arg[1]),mustWork=TRUE) else normalizePath("scripts/support/plot_saved_mediation_results.R",mustWork=TRUE)
-.root <- normalizePath(file.path(dirname(.script_path),"..",".."),mustWork=TRUE)
-source(file.path(.root, "R", "figure_theme.R"))
+.root_env <- Sys.getenv("JULY_2026_PIPELINE_ROOT", unset = "")
+.root <- if (nzchar(.root_env)) normalizePath(.root_env, mustWork = TRUE) else {
+  normalizePath(file.path(dirname(.script_path), "..", ".."), mustWork = TRUE)
+}
+source(file.path(.root, "R", "figure_theme.R"), local = TRUE)
 .input <- file.path(.root,"results","mediation_marker_to_metabolite","diagnostics","Mediation_Bubble_Input_QCfiltered.csv")
 .figure_dir <- file.path(.root,"results","mediation_marker_to_metabolite","figures")
 .plot_data_dir <- file.path(.root,"results","mediation_marker_to_metabolite","plot_data")

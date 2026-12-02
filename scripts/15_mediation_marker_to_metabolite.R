@@ -17,4 +17,7 @@ with_analysis_dir("mediation_marker_to_metabolite", {
   for (f in list.files(pattern="\\.png$")) file.rename(f,file.path("figures",f))
   for (f in list.files(pattern="\\.csv$")) file.rename(f,file.path(ifelse(grepl("QC|Dropped",f),"diagnostics","tables"),f))
 })
+# Write the saved-results table consumed by manuscript Figure 5.
+sys.source(project_path("scripts", "support", "plot_saved_mediation_results.R"),
+           envir = new.env(parent = globalenv()))
 write_analysis_manifest("mediation_marker_to_metabolite", "NMR_Volcanoes_Apr_2026.R current Lifestyle→marker→metabolite mediation")

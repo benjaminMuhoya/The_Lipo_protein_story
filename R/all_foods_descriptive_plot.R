@@ -500,7 +500,7 @@ run_all_foods_descriptive_plot <- function(root) {
   write.csv(
     target_data |>
       mutate(Food = as.character(Food)) |>
-      select(
+      dplyr::select(
         Food, Food_category, Urban_minus_Rural, Plot_direction,
         Rural_mean_standardized, Urban_mean_standardized,
         Rural_non_missing_N, Urban_non_missing_N
