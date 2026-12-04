@@ -1,5 +1,6 @@
 .file_arg <- grep("^--file=", commandArgs(FALSE), value=TRUE)
-root <- if (length(.file_arg)) {
+.root_env <- Sys.getenv("JULY_2026_PIPELINE_ROOT", unset="")
+root <- if (nzchar(.root_env)) normalizePath(.root_env, mustWork=TRUE) else if (length(.file_arg)) {
   dirname(dirname(normalizePath(sub("^--file=", "", .file_arg[1]))))
 } else normalizePath(getwd())
 source(file.path(root, "R", "figure_theme.R"))

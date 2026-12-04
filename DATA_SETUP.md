@@ -7,14 +7,44 @@ paths shown below. The input bundle and generated results are ignored by Git.
 
 | Path | Description |
 | --- | --- |
-| `data/raw/framingham/THGP_database_TurkanaOnly_corrected_merged_2025-10-02.csv` | Full Turkana cohort used to prepare the NMR input |
-| `data/meta_analysis/raw/Meta_analysis_Frozen_April_2025.csv` | Frozen input for the global lipid meta-analysis |
+| `data/raw/RAW_Data_for_NMR_ANALYSIS.csv` | Merged Turkana phenotypes with the legacy Nightingale NMR columns in their established order. Set `JULY_STORY_MERGED_NMR_INPUT` to use another local path. |
+| `data/raw/watowich_sampling_sites.tsv` | Private site lookup. Use `Sampling.location`, `Y_latitude`, `X_longitude`, and optionally `Standardized_name`. The coordinate-QC table with `median_latitude`, `median_longitude`, and `coordinate_qc_pass` is also accepted. |
+| `data/raw/Kenya_density_2020_2pt5_min.txt` | The [original 2020 GPW density grid](https://github.com/mwatowich/Multi-population_lifestyle_scales/blob/d6efdb04eec2498bcb1167f31a7ccb55b6883271/data/Kenya_density_2020_2pt5_min.txt). |
+| `data/meta_analysis/raw/Meta_analysis_Frozen_April_2025.csv` | Frozen input for the separate global lipid meta-analysis. |
 
-From the repository root, run `Rscript run_lipoprotein_story.R`. The first stage
-reproduces `data/raw/RAW_Data_for_NMR_ANALYSIS.csv` from the full cohort and
-checks any existing copy before proceeding. The downstream modules treat this
-CSV as an immutable input. They write prepared objects to `data/processed/`
-and figures and tables to `results/`.
+Run `Rscript run_lipoprotein_story.R` from the repository root. Eligibility
+comes from the four-digit year prefix of `Unique.ID`. The runner excludes Magadi and participants whose
+sampling sites lack a valid coordinate match before scoring. The inclusion
+log records both UID and timestamp years and a reason for each exclusion.
+The cutoff applies to the Turkana cohort.
+The global meta-analysis continues to use its independent frozen input.
+
+The runner stages the filtered, scored cohort and runs the original analysis
+scripts in a fresh private directory. It preserves the merged source file.
+Use `JULY_2026_MODULES=00,01,02,38 Rscript run_lipoprotein_story.R` to run
+cutoff preparation, the lifestyle volcano, and the correlation circle.
+
+## Watowich scores
+
+The Turkana formulas follow the pinned [Watowich source revision](https://github.com/mwatowich/Multi-population_lifestyle_scales/tree/d6efdb04eec2498bcb1167f31a7ccb55b6883271/scripts).
+The calculated fields are household style of life, material wealth,
+subsistence, acculturation, traditional diet, market diet, the three-category
+Turkana lifestyle classification, and site-level urbanicity.
+
+The crosswalk uses the corrected language field, current household
+salt/sugar/oil frequency questions, and the direct milk-type question. Blood
+frequency uses the continuity field when the original is missing. The
+acculturation formula references the education value it computes. Material
+wealth follows the published electricity default. Traditional diet keeps the
+direction of the public script, with higher scores indicating more
+traditional consumption.
+
+The established `MW_scores_*` fields, including any older `*_trim` slots needed
+by NMR preprocessing, receive the new Watowich values. No additional trimming
+is applied to those scores. `PeriUrban` is the pipeline spelling of the
+published peri-urban category. Urbanicity uses the cutoff cohort for site
+summaries and leaves sites with fewer than five records used in the published
+sex-count step, incomplete site inputs, or unavailable coordinates unscored.
 
 ## Additional inputs by analysis
 
@@ -28,14 +58,13 @@ and figures and tables to `results/`.
 | `python3 scripts/33_dietary_variable_audit.py` | Generates the dietary variable table used by module 34 |
 | `results/CEPTresults/<trait>/*_LMM.assoc.txt` | GEMMA inputs to the CETP plots and triglyceride allele-frequency analysis |
 
-For a fresh setup, generate the NMR CSV first and run the Python prerequisites:
-
-```bash
-JULY_2026_MODULES=00 Rscript run_lipoprotein_story.R
-python3 scripts/33_dietary_variable_audit.py
-(cd data/raw && python3 ../../scripts/support/Framingham_CVD_turkana_script.py)
-mv data/raw/RAW_Data_for_NMR_ANALYSIS_python_ran.csv data/raw/framingham/
-```
+Framingham and environmental participant tables, when supplied, are restricted
+to the same eligible IDs. Any staged Framingham lifestyle labels come from the
+new scores. To generate a dietary audit for the cutoff cohort, run
+`python3 scripts/33_dietary_variable_audit.py` inside the printed private run
+directory, then launch the dietary modules there with `Rscript run_all.R`.
+Stage any independently generated association results in that run only after
+checking that they use the intended cohort.
 
 The Python scripts require pandas and NumPy.
 The supervised dietary models also require the Bioconductor package mixOmics.

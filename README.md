@@ -18,10 +18,15 @@ Run the workflow from the repository root:
 Rscript run_lipoprotein_story.R
 ```
 
-This prepares the NMR input from the full Turkana cohort file, runs the lipid
-meta-analysis and NMR modules, and assembles Figures 1–5. The execution report
-records the status of every selected module. Use `Rscript run_all.R` to start
-from an existing NMR input or to run a module selection without the preparation step.
+The runner takes the first four digits of `Unique.ID` as the Turkana cohort
+year, retains participants through 2024 with verified site GPS outside Magadi,
+and calculates the eight Turkana
+[Watowich lifestyle measures](https://github.com/mwatowich/Multi-population_lifestyle_scales/tree/d6efdb04eec2498bcb1167f31a7ccb55b6883271)
+before running the analyses, correlation circle, and manuscript figure builder. Each run writes to
+a private directory under `data/processed/watowich_through_2024/`. Its logs
+report cohort inclusion, UID and timestamp disagreements, and score coverage.
+Use `Rscript run_all.R` from that run directory to rerun selected modules on
+the same prepared cohort.
 
 The runner validates inputs, executes modules independently, continues after module errors, verifies raw-file hashes, records session information, and writes execution and output manifests under `logs/`.
 

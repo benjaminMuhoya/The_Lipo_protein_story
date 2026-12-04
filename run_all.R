@@ -9,7 +9,7 @@ if (identical(Sys.getenv("JULY_RUN_META_FIRST", unset = "0"), "1")) {
   is_meta <- grepl("^[0-9]+_meta_", modules)
   modules <- c(modules[is_meta], modules[!is_meta])
 }
-optional_modules <- "31_build_combined_manuscript_figures.R"
+optional_modules <- c("38_sclqt_nmr_correlation_overview.R", "31_build_combined_manuscript_figures.R")
 requested <- trimws(strsplit(Sys.getenv("JULY_2026_MODULES", unset=""), ",", fixed=TRUE)[[1]])
 requested <- requested[nzchar(requested)]
 if (identical(Sys.getenv("JULY_RUN_COMBINED_FIGURES", unset="0"), "1")) {
