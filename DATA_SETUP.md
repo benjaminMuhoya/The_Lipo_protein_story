@@ -21,8 +21,8 @@ The global meta-analysis continues to use its independent frozen input.
 
 The runner stages the filtered, scored cohort and runs the original analysis
 scripts in a fresh private directory. It preserves the merged source file.
-Use `JULY_2026_MODULES=00,01,02,38 Rscript run_lipoprotein_story.R` to run
-cutoff preparation, the lifestyle volcano, and the correlation circle.
+Use `JULY_2026_MODULES=00,01,02,37,38 Rscript run_lipoprotein_story.R` to run
+cutoff preparation, the lifestyle volcano and histograms, and the correlation circle.
 
 ## Watowich scores
 

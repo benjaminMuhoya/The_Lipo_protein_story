@@ -45,7 +45,7 @@ prepare_turkana_analysis_cohort <- function(merged_file, sites_file, density_fil
   calculated <- calculate_watowich_lifestyle(selected, coordinates[included, , drop = FALSE], density)
 
   selected[names(calculated$scores)] <- calculated$scores
-  selected$MW_scores_lifestyle_num <- unname(c(Pastoralist = 0, PeriUrban = 1, Urban = 2)[selected$MW_scores_lifestyle])
+  selected$MW_scores_lifestyle_num <- unname(c(Pastoralist = 0, PeriUrban = .5, Urban = 1)[selected$MW_scores_lifestyle])
   # The archived NMR preprocessing selects some scores from positional *_trim slots.
   # These slots receive the GitHub values, with no additional legacy trimming.
   for (name in c("h_sol", "material_wealth", "acculturation_score", "traditional_diet_score", "market_diet_index")) {
@@ -70,7 +70,10 @@ stage_cutoff_phenotypes <- function(source_file, destination, cohort, refresh_li
   assert_columns(data, "Unique.ID", basename(source_file))
   matched <- match(data$Unique.ID, cohort$Unique.ID)
   data <- data[!is.na(matched), , drop = FALSE]
-  if (refresh_lifestyle) data$MW_scores_lifestyle <- cohort$MW_scores_lifestyle[stats::na.omit(matched)]
+  if (refresh_lifestyle) {
+    fields <- intersect(c("MW_scores_lifestyle", "MW_scores_lifestyle_num"), names(data))
+    data[fields] <- cohort[matched[!is.na(matched)], fields, drop = FALSE]
+  }
   ensure_dirs(dirname(destination))
   utils::write.csv(data, destination, row.names = FALSE)
 }

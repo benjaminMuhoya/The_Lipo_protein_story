@@ -58,7 +58,8 @@ for (rel in reference_inputs) {
 }
 stopifnot(identical(raw_before, tools::md5sum(merged_input)))
 
-Sys.setenv(JULY_2026_PIPELINE_ROOT = run_root, JULY_RUN_META_FIRST = "1", JULY_RUN_COMBINED_FIGURES = "1")
+Sys.setenv(JULY_2026_PIPELINE_ROOT = run_root, JULY_RUN_META_FIRST = "1",
+           JULY_RUN_STORY_PLOTS = "1", JULY_RUN_COMBINED_FIGURES = "1")
 setwd(run_root)
 source("run_all.R")
 if (any(report$status != "completed")) {

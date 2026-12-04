@@ -9,11 +9,16 @@ if (identical(Sys.getenv("JULY_RUN_META_FIRST", unset = "0"), "1")) {
   is_meta <- grepl("^[0-9]+_meta_", modules)
   modules <- c(modules[is_meta], modules[!is_meta])
 }
-optional_modules <- c("38_sclqt_nmr_correlation_overview.R", "31_build_combined_manuscript_figures.R")
+story_plots <- c("37_lifestyle_metric_stacked_histograms.R", "38_sclqt_nmr_correlation_overview.R")
+combined_figures <- "31_build_combined_manuscript_figures.R"
+optional_modules <- c(story_plots, combined_figures)
 requested <- trimws(strsplit(Sys.getenv("JULY_2026_MODULES", unset=""), ",", fixed=TRUE)[[1]])
 requested <- requested[nzchar(requested)]
+if (identical(Sys.getenv("JULY_RUN_STORY_PLOTS", unset="0"), "1")) {
+  modules <- c(modules, story_plots)
+}
 if (identical(Sys.getenv("JULY_RUN_COMBINED_FIGURES", unset="0"), "1")) {
-  modules <- c(modules, optional_modules)
+  modules <- c(modules, combined_figures)
 }
 if (length(requested)) {
   modules <- unique(c(modules, optional_modules))

@@ -22,7 +22,8 @@ The runner takes the first four digits of `Unique.ID` as the Turkana cohort
 year, retains participants through 2024 with verified site GPS outside Magadi,
 and calculates the eight Turkana
 [Watowich lifestyle measures](https://github.com/mwatowich/Multi-population_lifestyle_scales/tree/d6efdb04eec2498bcb1167f31a7ccb55b6883271)
-before running the analyses, correlation circle, and manuscript figure builder. Each run writes to
+before running the analyses, lifestyle distributions, correlation circle, and
+manuscript figure builder. Each run writes to
 a private directory under `data/processed/watowich_through_2024/`. Its logs
 report cohort inclusion, UID and timestamp disagreements, and score coverage.
 Use `Rscript run_all.R` from that run directory to rerun selected modules on

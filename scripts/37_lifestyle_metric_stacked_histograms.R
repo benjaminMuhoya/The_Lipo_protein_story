@@ -1,6 +1,7 @@
 .local_file_arg <- grep("^--file=", commandArgs(FALSE), value = TRUE)
 .local_file <- if (length(.local_file_arg)) sub("^--file=", "", .local_file_arg[1]) else ""
 .local_candidates <- c(
+  Sys.getenv("JULY_2026_PIPELINE_ROOT", unset = ""),
   if (nzchar(.local_file)) dirname(dirname(normalizePath(.local_file, mustWork = FALSE))) else character(),
   getwd(),
   dirname(getwd())
@@ -67,6 +68,7 @@ raw_data <- read.csv(
   stringsAsFactors = FALSE,
   colClasses = "character"
 )
+watowich_scale <- "MW_scores_location_urbanicity" %in% names(raw_data)
 if (!file.exists(processed_rds)) {
   stop("Required processed NMR dataset is absent: ", processed_rds, call. = FALSE)
 }
@@ -77,7 +79,7 @@ analysis_sample_columns <- c(
 missing_analysis_columns <- setdiff(analysis_sample_columns, names(processed_data))
 if (length(missing_analysis_columns)) {
   stop(
-    "Columns defining the verified 2,480-person analysis sample are absent: ",
+    "Columns defining the complete-case analysis sample are absent: ",
     paste(missing_analysis_columns, collapse = ", "), call. = FALSE
   )
 }
@@ -86,7 +88,8 @@ analysis_sample_complete <- stats::complete.cases(
 )
 analysis_sample_ids <- processed_data[analysis_sample_complete, , drop = FALSE] |>
   distinct(Unique.ID)
-if (nrow(analysis_sample_ids) != 2480L) {
+if (!nrow(analysis_sample_ids)) stop("No complete cases for the lifestyle plots.", call. = FALSE)
+if (!watowich_scale && nrow(analysis_sample_ids) != 2480L) {
   stop(
     "Expected the verified maximum complete-case analysis sample N=2,480; found ",
     nrow(analysis_sample_ids), ".", call. = FALSE
@@ -151,7 +154,11 @@ calculated_three_group <- setNames(
   three_group_counts$Participant_count,
   as.character(three_group_counts$Lifestyle_three_group)
 )
-if (!identical(as.integer(calculated_three_group[names(expected_three_group)]), unname(expected_three_group))) {
+if (!all(names(expected_three_group) %in% names(calculated_three_group))) {
+  stop("The lifestyle plots require all three Turkana lifestyle categories.", call. = FALSE)
+}
+if (!watowich_scale &&
+    !identical(as.integer(calculated_three_group[names(expected_three_group)]), unname(expected_three_group))) {
   stop(
     "Three-category counts differ from the verified project totals. Calculated: ",
     paste(names(calculated_three_group), calculated_three_group, sep = "=", collapse = ", "),
@@ -190,7 +197,8 @@ calculated_binary <- setNames(
   binary_group_counts$Participant_count,
   as.character(binary_group_counts$Lifestyle)
 )
-if (!identical(as.integer(calculated_binary[names(expected_binary)]), unname(expected_binary))) {
+if (!watowich_scale &&
+    !identical(as.integer(calculated_binary[names(expected_binary)]), unname(expected_binary))) {
   stop(
     "Binary lifestyle counts differ from the verified project totals. Calculated: ",
     paste(names(calculated_binary), calculated_binary, sep = "=", collapse = ", "),
@@ -200,9 +208,9 @@ if (!identical(as.integer(calculated_binary[names(expected_binary)]), unname(exp
 }
 
 plot_data <- raw_data |>
-  select(all_of(required_columns)) |>
+  dplyr::select(all_of(required_columns)) |>
   inner_join(
-    classified_data |> select(Unique.ID, Lifestyle),
+    classified_data |> dplyr::select(Unique.ID, Lifestyle),
     by = "Unique.ID"
   ) |>
   pivot_longer(
@@ -215,7 +223,7 @@ plot_data <- raw_data |>
     Metric_label = factor(unname(metric_labels[Metric]), levels = unname(metric_labels))
   ) |>
   filter(is.finite(Value)) |>
-  select(Unique.ID, Lifestyle, Metric, Metric_label, Value)
+  dplyr::select(Unique.ID, Lifestyle, Metric, Metric_label, Value)
 if (!nrow(plot_data) || anyNA(plot_data$Metric_label)) {
   stop("No valid classified lifestyle-metric observations were produced.", call. = FALSE)
 }
@@ -250,7 +258,7 @@ custom_hsol_data <- raw_data |>
     Electricity = binary_yes_no(Electricity_raw)
   ) |>
   inner_join(
-    classified_data |> select(Unique.ID, Lifestyle),
+    classified_data |> dplyr::select(Unique.ID, Lifestyle),
     by = "Unique.ID"
   ) |>
   left_join(
@@ -277,7 +285,7 @@ component_labels <- c(
   Flush_toilet = "Flush toilet"
 )
 custom_hsol_components <- custom_hsol_data |>
-  select(Unique.ID, Lifestyle, all_of(names(component_labels))) |>
+  dplyr::select(Unique.ID, Lifestyle, all_of(names(component_labels))) |>
   pivot_longer(
     cols = all_of(names(component_labels)),
     names_to = "Component",
@@ -305,7 +313,7 @@ component_summary <- custom_hsol_components |>
     ci_lower_percentage = 100 * ci[[1]],
     ci_upper_percentage = 100 * ci[[2]]
   ) |>
-  select(-ci) |>
+  dplyr::select(-ci) |>
   ungroup()
 
 component_tests <- purrr::map_dfr(names(component_labels), function(component_name) {
@@ -377,6 +385,11 @@ x_axis_breaks <- list(
     by = 1
   )
 )
+if (watowich_scale) {
+  normalized_metrics <- c("MW_scores_h_sol", "MW_scores_material_wealth")
+  bin_widths[normalized_metrics] <- .1
+  x_axis_breaks[normalized_metrics] <- list(seq(0, 1, by = .25))
+}
 
 base_clean_theme <- theme_publication(base_size = 28) +
   theme(
@@ -396,7 +409,7 @@ make_histogram <- function(metric_name, show_legend = TRUE) {
   ggplot(metric_data, aes(x = Value, fill = Lifestyle)) +
     geom_histogram(
       binwidth = unname(bin_widths[metric_name]),
-      boundary = if (metric_name == "TA_score_TL_108") 0 else -0.5,
+      boundary = if (metric_name == "TA_score_TL_108") 0 else -bin_widths[[metric_name]] / 2,
       position = "dodge",
       color = "white",
       linewidth = 0.25
@@ -755,7 +768,7 @@ custom_hsol_correlation_plot <- ggplot(
   correlation_data,
   aes(x = Custom_HSOL, y = Existing_HSOL, color = Lifestyle)
 ) +
-  geom_jitter(width = 0.12, height = 0.12, alpha = 0.28, size = 1.8) +
+  geom_jitter(width = 0.12, height = if (watowich_scale) 0.02 else 0.12, alpha = 0.28, size = 1.8) +
   geom_smooth(
     aes(group = 1), method = "lm", formula = y ~ x,
     se = TRUE, inherit.aes = TRUE, color = "black", fill = "grey75",
@@ -767,10 +780,11 @@ custom_hsol_correlation_plot <- ggplot(
   ) +
   scale_color_manual(values = LIFESTYLE_COLORS, drop = FALSE) +
   scale_x_continuous(breaks = 0:5) +
-  scale_y_continuous(breaks = 0:6) +
+  scale_y_continuous(breaks = if (watowich_scale) seq(0, 1, by = .25) else 0:6) +
   labs(
     title = "Custom versus existing H-sol score",
-    x = "H-sol continuous score (0–5)", y = "Existing H-sol score (0–6)",
+    x = "H-sol continuous score (0–5)",
+    y = if (watowich_scale) "Watowich H-sol score (0–1)" else "Existing H-sol score (0–6)",
     color = "Lifestyle"
   ) +
   base_clean_theme +
@@ -865,7 +879,7 @@ write.csv(
 )
 material_wealth_plot_data <- plot_data |>
   filter(Metric == "MW_scores_material_wealth") |>
-  select(Unique.ID, Lifestyle, Metric, Value)
+  dplyr::select(Unique.ID, Lifestyle, Metric, Value)
 write.csv(
   material_wealth_plot_data,
   file.path(plot_data_dir, "material_wealth_histogram_plot_data.csv"),
