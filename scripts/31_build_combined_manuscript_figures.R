@@ -38,11 +38,13 @@ if (!all(requested_figures %in% as.character(1:5))) {
   stop("COMBINED_FIGURE_ONLY must be a comma-separated selection from 1 to 5.")
 }
 figure_2_only <- identical(requested_figures, "2")
+figure_4_only <- identical(requested_figures, "4")
 build_correlations <- !length(requested_figures) || "4" %in% requested_figures
 nmr_path <- file.path(root, source_paths$f3b_data)
 expanded <- unlist(source_paths[setdiff(names(source_paths), "f3b_data")])
 expanded <- expanded[!grepl("\\{LIPID\\}", expanded)]
 if (figure_2_only) expanded <- unlist(source_paths[c("f2a", "f2b", "f2c")])
+if (figure_4_only) expanded <- unlist(source_paths[c("f1c_hdl", "f1c_ldl", "f1c_vldl", "f3a", "f3c")])
 missing_files <- expanded[!file.exists(file.path(root, expanded))]
 if (build_correlations && !file.exists(nmr_path)) missing_files <- c(missing_files, nmr_path)
 if (length(missing_files)) stop("Missing saved plotting inputs:\n", paste(missing_files, collapse="\n"))
@@ -50,6 +52,7 @@ if (length(missing_files)) stop("Missing saved plotting inputs:\n", paste(missin
 theme_manuscript <- function(base_size=9) theme_publication(base_size=base_size)
 
 if (!figure_2_only) {
+if (!figure_4_only) {
 # Figure 1A: saved volcano coordinates and selected labels.
 v <- read_csv(source_paths$f1a)
 vl_saved <- read_csv(source_paths$f1a_labels)
@@ -94,6 +97,7 @@ f1b <- ggplot2::ggplot(b, ggplot2::aes(beta_median, Term, color=key)) +
   ggplot2::facet_wrap(~Biomarker, ncol=2, scales="free_x") + ggplot2::scale_color_manual(values=c(`TRUE`="black", `FALSE`="grey70"), guide="none") +
   ggplot2::scale_x_continuous(expand=ggplot2::expansion(mult=c(.05,.08))) + ggplot2::labs(x="Median bootstrapped regression coefficient (95% CI)", y=NULL) + ggplot2::coord_cartesian(clip="off") +
   theme_publication(base_size=12) + ggplot2::theme(axis.text.y=ggplot2::element_text(size=21.6,family=publication_font_family()),plot.margin=ggplot2::margin(3,7,3,3))
+}
 
 order_donut <- function(x, highlight=NULL) {
   if (is.null(highlight)) highlight <- x$SubClass[which.max(x$Percentage)]
@@ -138,6 +142,7 @@ panel_c <- donut(hdl_abundance,"HDL",hdl_pal) + donut_legend(hdl_abundance,hdl_p
   donut(vldl_abundance,"VLDL",vldl_pal) + donut_legend(vldl_abundance,vldl_pal) +
   patchwork::plot_layout(widths=c(.90,1.05,.90,1.05,.90,1.25))
 
+if (!figure_4_only) {
 # Same subclass means as the existing Finnish comparison (doi:10.1093/ije/dyab156).
 finland_hdl <- data.frame(
   SubClass=c("Extra Large","Large","Medium","Small"),
@@ -177,8 +182,10 @@ f1d <- ggplot2::ggplot(hm, ggplot2::aes(column,row,fill=estimate)) + ggplot2::ge
   ggplot2::labs(x=NULL,y=NULL) + theme_manuscript(5.5) + ggplot2::theme(strip.text=ggplot2::element_text(size=22.8,face="bold"),strip.background=ggplot2::element_rect(fill="grey95",color="grey55",linewidth=.25),axis.text.x=ggplot2::element_text(angle=55,hjust=1,size=9.2),axis.text.y=ggplot2::element_text(size=9.2),legend.position="bottom",legend.text=ggplot2::element_text(size=16.5),legend.title=ggplot2::element_text(size=16.5),legend.key.width=grid::unit(38,"pt"),plot.margin=ggplot2::margin(1,3,1,3))
 
 }
+}
 
 # Figure 2.
+if (!figure_4_only) {
 smd <- read_csv(source_paths$f2a)
 forest_panel <- function(trait,title) {
   z <- smd |> dplyr::filter(Trait==trait,cohens_d>=-5,cohens_d<=5) |> dplyr::mutate(Population_ordered=stats::reorder(Population,cohens_d))
@@ -223,6 +230,7 @@ f2c <- ggplot2::ggplot(cl,ggplot2::aes(scaled_total_cholesterol,scaled_LDL_HDL_r
   ggplot2::stat_ellipse(ggplot2::aes(group=factor(cluster)),type="t",level=.95,color="grey82",linewidth=.75,alpha=.30) + ggplot2::geom_point(data=hi,ggplot2::aes(color=highlight),size=2.4) +
   ggrepel::geom_text_repel(data=hi,ggplot2::aes(label=display,color=highlight),size=7.5,fontface="bold",box.padding=.25,point.padding=.2,segment.color="grey70",max.overlaps=Inf) + ggplot2::scale_color_manual(values=c(Framingham="royalblue1",TURKANA="black",`UK Bio`="sienna1"),name="Population") +
   ggplot2::labs(x="Cholesterol Level (scaled)",y="LDL/HDL Ratio (scaled)") + theme_publication(base_size=11) + ggplot2::theme(legend.position="none",plot.margin=ggplot2::margin(2,3,4,3))
+}
 
 if (figure_2_only) {
   figure2 <- (f2a | (f2b / f2c)) + patchwork::plot_layout(widths=c(.56,.44)) + patchwork::plot_annotation(theme=ggplot2::theme(plot.margin=ggplot2::margin(4,4,14,4)))
@@ -289,9 +297,11 @@ f3a_composition <- forest_plot(
 f3a <- (f3a_particle / f3a_composition) +
   patchwork::plot_layout(heights=c(14,24),guides="collect")
 
-# Figure 4B: one coefficient per within-family SCLQT–NMR trait pair.
+# Figure 4B: correlation circles and the prespecified subclass scatterplots.
 if (build_correlations) {
   dat <- readRDS(nmr_path)
+  source(file.path(root, "R", "sclqt_nmr_correlation_overview.R"))
+  circles <- build_sclqt_nmr_correlation_overview(dat)
   field_variables <- c(HDL="HDL.cholesterol.mg.dL", LDL="LDL.cholesterol.mg.dL", VLDL="Triglycerides.mg.dL")
   field_labels <- c(HDL="SCLQT HDL-C", LDL="SCLQT LDL-C", VLDL="SCLQT triglycerides")
   missing_field <- setdiff(field_variables, names(dat))
@@ -342,14 +352,41 @@ if (build_correlations) {
       ggplot2::theme(axis.text.y=ggplot2::element_text(size=axis_size),
         axis.ticks.y=ggplot2::element_blank())
   }
-  f3b <- correlation_plot(corr_data,axis_size=4.3,point_size=1,label_size=2.2) +
-    ggplot2::facet_grid(field_label~.,scales="free_y",space="free_y") +
-    ggplot2::theme(panel.spacing.y=grid::unit(4,"pt"),
-      strip.text.y=ggplot2::element_text(angle=270,face="bold",size=9),
-      strip.background=ggplot2::element_blank())
+  sizes <- c(S="Small", M="Medium", L="Large")
+  scatter_data <- dplyr::bind_rows(lapply(names(field_variables), function(family) {
+    dplyr::bind_rows(lapply(names(sizes), function(size) {
+      trait <- paste(size, family, "P", sep="_")
+      assert_columns(dat, trait, "processed NMR subclass particle numbers")
+      field <- as.numeric(dat[[field_variables[[family]]]])
+      nmr <- as.numeric(dat[[trait]])
+      complete <- is.finite(field) & is.finite(nmr)
+      data.frame(family, size, trait, field=field[complete], nmr=nmr[complete])
+    }))
+  })) |>
+    dplyr::mutate(field_label=factor(field_labels[family], levels=unname(field_labels)),
+      subclass=factor(sizes[size], levels=unname(sizes)))
+  scatter_stats <- scatter_data |>
+    dplyr::group_by(field_label, subclass, trait) |>
+    dplyr::summarise(n=dplyr::n(), r=stats::cor(nmr, field), .groups="drop")
+  if (nrow(scatter_stats) != 9L || any(!is.finite(scatter_stats$r))) {
+    stop("Figure 4 requires nine defined SCLQT–NMR subclass correlations.")
+  }
+  f3b <- ggplot2::ggplot(scatter_data, ggplot2::aes(nmr, field)) +
+    ggplot2::geom_point(size=.8, alpha=.34, colour="grey32") +
+    ggplot2::geom_smooth(method="lm", formula=y~x, se=FALSE, colour="grey15", linewidth=.55) +
+    ggplot2::geom_text(data=scatter_stats, inherit.aes=FALSE, size=3.4, fontface="bold",
+      ggplot2::aes(x=-Inf, y=Inf, label=sprintf("r = %.2f, n = %d", r, n)), hjust=-.08, vjust=1.35) +
+    ggplot2::facet_grid(field_label~subclass, switch="y") +
+    ggplot2::labs(x="NMR particle concentration (scaled)", y="SCLQT lipid concentration (scaled)") +
+    theme_manuscript(12) +
+    ggplot2::theme(panel.border=ggplot2::element_rect(fill=NA, colour="grey75", linewidth=.35),
+      strip.background=ggplot2::element_blank(), strip.placement="outside",
+      strip.text=ggplot2::element_text(face="bold", size=10.5), legend.position="none",
+      panel.spacing=grid::unit(5,"pt"), plot.margin=ggplot2::margin(4,8,4,4))
 }
 
-# Figure 4: saved mediator/outcome order, direction, effect size, FDR significance.
+# Figure 5: saved mediator/outcome order, direction, effect size, FDR significance.
+if (!figure_4_only) {
 mediator_order <- c("Unsaturation","MUFA","PUFA","DHA","Omega_3","Omega_6","Albumin","GlycA")
 m <- read_csv(source_paths$f4) |> dplyr::arrange(factor(family,levels=c("HDL","LDL","VLDL")),subclass_order,component_order) |>
   dplyr::mutate(outcome=factor(Metabolite,levels=rev(unique(Metabolite))), mediator=factor(Mediator_for_plot,levels=mediator_order), family=factor(family,levels=c("HDL","LDL","VLDL")), mediated_pct=100*Prop_Mediated, mediated_pct_plot=pmin(mediated_pct,100), over_100=mediated_pct>100, AME_direction=ifelse(ACME>=0,"+","−"))
@@ -370,14 +407,20 @@ figure1 <- (f1b | patchwork::wrap_elements(full=f1a)) + patchwork::plot_layout(w
 figure2 <- (f2a | (f2b / f2c)) + patchwork::plot_layout(widths=c(.56,.44)) + patchwork::plot_annotation(theme=ggplot2::theme(plot.margin=ggplot2::margin(4,4,14,4)))
 # Figure 3: former Figure 1C above former Figure 1D, relabeled A and B.
 figure3 <- (panel_c / f1d) + patchwork::plot_layout(heights=c(.28,.72)) + label_theme
-# Figure 4: subclass particle-composition summaries span the top; the field/NMR
-# correlations and consolidated lifestyle forest plot share the lower row.
+figure5 <- f4
+} else {
+  panel_c <- patchwork::wrap_elements(full=panel_c)
+}
+
+# Give the circles a full-width row so the subclass labels remain readable.
 if (build_correlations) {
-  figure4 <- (panel_c / ((f3b | f3a) + patchwork::plot_layout(widths=c(.50,.50)))) +
-    patchwork::plot_layout(heights=c(.22,.78),guides="collect") &
+  circle_row <- (circles$positive | circles$negative) +
+    patchwork::plot_annotation(caption="Link width shows Pearson |r|. Dashed links are negative.")
+  lower_row <- (f3b | f3a) + patchwork::plot_layout(widths=c(.51,.49))
+  figure4 <- (panel_c / patchwork::wrap_elements(full=circle_row) / lower_row) +
+    patchwork::plot_layout(heights=c(2,6.5,7.5),guides="collect") &
     ggplot2::theme(legend.position="bottom")
 }
-figure5 <- f4
 
 save_pair <- function(plot,n,width,height) {
   stem <- file.path(dirs["figures"],sprintf("Figure_%d_combined",n))
@@ -385,8 +428,12 @@ save_pair <- function(plot,n,width,height) {
     plot, stem, size = paste0("combined_figure_", n)
   ))
 }
-figures_to_save <- list(`1`=figure1,`2`=figure2,`3`=figure3,`5`=figure5)
-if (build_correlations) figures_to_save <- append(figures_to_save,list(`4`=figure4),after=3)
+if (figure_4_only) {
+  figures_to_save <- list(`4`=figure4)
+} else {
+  figures_to_save <- list(`1`=figure1,`2`=figure2,`3`=figure3,`5`=figure5)
+  if (build_correlations) figures_to_save <- append(figures_to_save,list(`4`=figure4),after=3)
+}
 if (length(requested_figures)) figures_to_save <- figures_to_save[requested_figures]
 outputs <- unlist(Map(function(plot,n) save_pair(plot,as.integer(n),NA_real_,NA_real_),figures_to_save,names(figures_to_save)),use.names=FALSE)
 
@@ -417,8 +464,16 @@ manifest <- data.frame(
  panel=c("A","B","A","B","C","A","B","A","B","C","Complete"),
  source_table=c(source_paths$f1b,source_paths$f1a,source_paths$f2a,source_paths$f2b,source_paths$f2c,paste(source_paths$f1c_hdl,source_paths$f1c_ldl,source_paths$f1c_vldl,sep="; "),source_paths$f1d,paste(source_paths$f1c_hdl,source_paths$f1c_ldl,source_paths$f1c_vldl,sep="; "),source_paths$f3b_data,paste(source_paths$f3a,source_paths$f3c,sep="; "),source_paths$f4),
  method="native ggplot from saved results/plotting data",stringsAsFactors=FALSE)
+manifest$method[manifest$figure=="Figure 4" & manifest$panel=="B"] <-
+  "Pearson correlation circles and pairwise-complete SCLQT/NMR particle concentration scatterplots"
 manifest_path <- file.path(dirs["tables"],"combined_figure_source_manifest.csv")
-if (length(requested_figures) && file.exists(manifest_path)) {
+if (figure_4_only) {
+  manifest <- manifest[manifest$figure=="Figure 4",]
+  if (file.exists(manifest_path)) {
+    previous <- utils::read.csv(manifest_path,stringsAsFactors=FALSE)
+    manifest <- rbind(previous[previous$figure!="Figure 4",],manifest)
+  }
+} else if (length(requested_figures) && file.exists(manifest_path)) {
   previous <- utils::read.csv(manifest_path,stringsAsFactors=FALSE)
   unchanged <- match(paste(manifest$figure, manifest$panel), paste(previous$figure, previous$panel))
   keep <- which(!is.na(unchanged) & !manifest$figure %in% paste("Figure", requested_figures))

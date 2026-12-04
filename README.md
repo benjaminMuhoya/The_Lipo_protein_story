@@ -108,5 +108,12 @@ Rscript scripts/31_build_combined_manuscript_figures.R
 
 It assembles Figures 1–5 under `results/combined_manuscript_figures/figures/`, validates source availability, and writes the panel source manifest under `tables/`. It can be enabled as the final optional runner stage with `JULY_RUN_COMBINED_FIGURES=1 Rscript run_all.R`; it never reruns statistical models.
 
+To rebuild the subclass figure on its own, run
+`COMBINED_FIGURE_ONLY=4 Rscript scripts/31_build_combined_manuscript_figures.R`
+from the prepared run directory. It uses the processed NMR data and the
+subclass abundance, cargo enrichment, and particle-number outputs from
+modules 05, 21, and 22. The figure pairs the positive and negative SCLQT–NMR
+circles with nine matched particle-concentration scatterplots.
+
 The `figures/` directory contains the saved manuscript exports. Rebuilt figures
 are written under `results/combined_manuscript_figures/figures/` for comparison.

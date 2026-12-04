@@ -69,6 +69,17 @@ checking that they use the intended cohort.
 The Python scripts require pandas and NumPy.
 The supervised dietary models also require the Bioconductor package mixOmics.
 
+## CardioChek lipid recovery audit
+
+From a private prepared run directory, audit the original field measurements with
+`python3 scripts/support/audit_cardiochek_lipid_recovery.py data/raw/RAW_Data_for_NMR_ANALYSIS.csv data/processed/cardiochek_audit`.
+The audit applies the Friedewald equation to numeric strip measurements in mg/dL
+and follows the analyzer's triglyceride limit of less than 400 mg/dL. It flags
+potential total cholesterol or HDL reconstructions from non-HDL and records
+whether the reconstruction agrees with recorded LDL to within 1 mg/dL.
+The input and main analysis continue to use their recorded values. Keep the
+candidate table private because it contains participant IDs.
+
 Run `Rscript run_meta_analysis.R` for the global lipid analysis on its own.
 The standalone figure builder reads analysis outputs plus the processed NMR
 dataset. Its list of source paths is in `scripts/31_build_combined_manuscript_figures.R`.

@@ -154,7 +154,7 @@ publication_size_presets <- function() {
     combined_figure_1 = c(width = 17.5, height = 10.5),
     combined_figure_2 = c(width = 17.5, height = 10.5),
     combined_figure_3 = c(width = 11.5, height = 10.5),
-    combined_figure_4 = c(width = 18.0, height = 12.5),
+    combined_figure_4 = c(width = 18.0, height = 16.0),
     combined_figure_5 = c(width = 14.0, height = 12.0),
     map_context = c(width = 10.8, height = 9.2)
   )
