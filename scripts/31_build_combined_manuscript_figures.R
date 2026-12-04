@@ -124,12 +124,13 @@ donut <- function(x, title, colors) {
     ggplot2::xlim(.6,2.5) + ggplot2::annotate("text", x=.6, y=0, label=title, fontface="bold", size=5.8) + ggplot2::scale_fill_manual(values=colors) + theme_publication() +
     ggplot2::theme(axis.line=ggplot2::element_blank(),axis.ticks=ggplot2::element_blank(),axis.text=ggplot2::element_blank(),axis.text.x=ggplot2::element_blank(),axis.text.y=ggplot2::element_blank(),axis.title=ggplot2::element_blank(),axis.title.x=ggplot2::element_blank(),axis.title.y=ggplot2::element_blank(),legend.position="none",plot.margin=ggplot2::margin(0,1,0,1))
 }
-donut_legend <- function(x, colors) {
+donut_legend <- function(x, colors, compact=FALSE) {
   x <- x |>
     dplyr::mutate(label=paste0(gsub("_"," ",as.character(SubClass))," ",Label),y=(rev(seq_len(dplyr::n()))-(dplyr::n()+1)/2)*.22)
-  ggplot2::ggplot(x,ggplot2::aes(1,y)) + ggplot2::geom_point(ggplot2::aes(fill=SubClass),shape=22,size=5.2,color="white",stroke=.2) +
-    ggplot2::geom_text(ggplot2::aes(x=1.08,label=label,fontface=ifelse(emphasized,"bold","plain")),hjust=0,size=5) + ggplot2::scale_fill_manual(values=colors,guide="none") +
-    ggplot2::scale_y_continuous(limits=c(-1.05,1.05),expand=ggplot2::expansion(mult=0)) + ggplot2::coord_cartesian(xlim=c(.98,2.72),clip="off") + theme_publication() + ggplot2::theme(axis.line=ggplot2::element_blank(),axis.ticks=ggplot2::element_blank(),axis.text=ggplot2::element_blank(),axis.text.x=ggplot2::element_blank(),axis.text.y=ggplot2::element_blank(),axis.title=ggplot2::element_blank(),axis.title.x=ggplot2::element_blank(),axis.title.y=ggplot2::element_blank(),legend.position="none",plot.margin=ggplot2::margin(1,0,1,-10))
+  limits <- if (compact) c(-.66,.66) else c(-1.05,1.05)
+  ggplot2::ggplot(x,ggplot2::aes(1,y)) + ggplot2::geom_point(ggplot2::aes(fill=SubClass),shape=22,size=if (compact) 3.8 else 5.2,color="white",stroke=.2) +
+    ggplot2::geom_text(ggplot2::aes(x=1.08,label=label,fontface=ifelse(emphasized,"bold","plain")),hjust=0,size=if (compact) 4.15 else 5) + ggplot2::scale_fill_manual(values=colors,guide="none") +
+    ggplot2::scale_y_continuous(limits=limits,expand=ggplot2::expansion(mult=0)) + ggplot2::coord_cartesian(xlim=c(.98,2.72),clip="off") + theme_publication() + ggplot2::theme(axis.line=ggplot2::element_blank(),axis.ticks=ggplot2::element_blank(),axis.text=ggplot2::element_blank(),axis.text.x=ggplot2::element_blank(),axis.text.y=ggplot2::element_blank(),axis.title=ggplot2::element_blank(),axis.title.x=ggplot2::element_blank(),axis.title.y=ggplot2::element_blank(),legend.position="none",plot.margin=ggplot2::margin(1,0,1,-10))
 }
 hdl_abundance <- donut_data(source_paths$f1c_hdl,"Small")
 ldl_abundance <- donut_data(source_paths$f1c_ldl)
@@ -297,7 +298,7 @@ f3a_composition <- forest_plot(
 f3a <- (f3a_particle / f3a_composition) +
   patchwork::plot_layout(heights=c(14,24),guides="collect")
 
-# Figure 4B: correlation circles and the prespecified subclass scatterplots.
+# Figure 4B: correlation circles and the matching-subclass coefficient plot.
 if (build_correlations) {
   dat <- readRDS(nmr_path)
   source(file.path(root, "R", "sclqt_nmr_correlation_overview.R"))
@@ -352,37 +353,7 @@ if (build_correlations) {
       ggplot2::theme(axis.text.y=ggplot2::element_text(size=axis_size),
         axis.ticks.y=ggplot2::element_blank())
   }
-  sizes <- c(S="Small", M="Medium", L="Large")
-  scatter_data <- dplyr::bind_rows(lapply(names(field_variables), function(family) {
-    dplyr::bind_rows(lapply(names(sizes), function(size) {
-      trait <- paste(size, family, "P", sep="_")
-      assert_columns(dat, trait, "processed NMR subclass particle numbers")
-      field <- as.numeric(dat[[field_variables[[family]]]])
-      nmr <- as.numeric(dat[[trait]])
-      complete <- is.finite(field) & is.finite(nmr)
-      data.frame(family, size, trait, field=field[complete], nmr=nmr[complete])
-    }))
-  })) |>
-    dplyr::mutate(field_label=factor(field_labels[family], levels=unname(field_labels)),
-      subclass=factor(sizes[size], levels=unname(sizes)))
-  scatter_stats <- scatter_data |>
-    dplyr::group_by(field_label, subclass, trait) |>
-    dplyr::summarise(n=dplyr::n(), r=stats::cor(nmr, field), .groups="drop")
-  if (nrow(scatter_stats) != 9L || any(!is.finite(scatter_stats$r))) {
-    stop("Figure 4 requires nine defined SCLQT–NMR subclass correlations.")
-  }
-  f3b <- ggplot2::ggplot(scatter_data, ggplot2::aes(nmr, field)) +
-    ggplot2::geom_point(size=.8, alpha=.34, colour="grey32") +
-    ggplot2::geom_smooth(method="lm", formula=y~x, se=FALSE, colour="grey15", linewidth=.55) +
-    ggplot2::geom_text(data=scatter_stats, inherit.aes=FALSE, size=3.4, fontface="bold",
-      ggplot2::aes(x=-Inf, y=Inf, label=sprintf("r = %.2f, n = %d", r, n)), hjust=-.08, vjust=1.35) +
-    ggplot2::facet_grid(field_label~subclass, switch="y") +
-    ggplot2::labs(x="NMR particle concentration (scaled)", y="SCLQT lipid concentration (scaled)") +
-    theme_manuscript(12) +
-    ggplot2::theme(panel.border=ggplot2::element_rect(fill=NA, colour="grey75", linewidth=.35),
-      strip.background=ggplot2::element_blank(), strip.placement="outside",
-      strip.text=ggplot2::element_text(face="bold", size=10.5), legend.position="none",
-      panel.spacing=grid::unit(5,"pt"), plot.margin=ggplot2::margin(4,8,4,4))
+
 }
 
 # Figure 5: saved mediator/outcome order, direction, effect size, FDR significance.
@@ -412,14 +383,26 @@ figure5 <- f4
   panel_c <- patchwork::wrap_elements(full=panel_c)
 }
 
-# Give the circles a full-width row so the subclass labels remain readable.
+# Figure 4 places NMR abundance and lifestyle estimates together on the left.
 if (build_correlations) {
-  circle_row <- (circles$positive | circles$negative) +
-    patchwork::plot_annotation(caption="Link width shows Pearson |r|. Dashed links are negative.")
-  lower_row <- (f3b | f3a) + patchwork::plot_layout(widths=c(.51,.49))
-  figure4 <- (panel_c / patchwork::wrap_elements(full=circle_row) / lower_row) +
-    patchwork::plot_layout(heights=c(2,6.5,7.5),guides="collect") &
+  donuts <- patchwork::wrap_plots(
+    donut(hdl_abundance,"HDL",hdl_pal),
+    donut(ldl_abundance,"LDL",ldl_pal),
+    donut(vldl_abundance,"VLDL",vldl_pal),
+    donut_legend(hdl_abundance,hdl_pal,compact=TRUE),
+    donut_legend(ldl_abundance,ldl_pal,compact=TRUE),
+    donut_legend(vldl_abundance,vldl_pal,compact=TRUE),
+    ncol=3, heights=c(1,.70)
+  )
+  left <- (patchwork::wrap_elements(full=donuts) / f3a) +
+    patchwork::plot_layout(heights=c(3,12.5),guides="collect") &
     ggplot2::theme(legend.position="bottom")
+  right <- (circles$positive / circles$negative / circles$strength) +
+    patchwork::plot_layout(heights=c(4.85,4.85,4.8)) +
+    patchwork::plot_annotation(caption="Link width shows Pearson |r|. Dashed circle links are negative.")
+  figure4 <- (patchwork::wrap_elements(full=left) | patchwork::wrap_elements(full=right)) +
+    patchwork::plot_layout(widths=c(.51,.49)) +
+    patchwork::plot_annotation(theme=ggplot2::theme(plot.margin=ggplot2::margin(12,16,12,16)))
 }
 
 save_pair <- function(plot,n,width,height) {
@@ -465,7 +448,7 @@ manifest <- data.frame(
  source_table=c(source_paths$f1b,source_paths$f1a,source_paths$f2a,source_paths$f2b,source_paths$f2c,paste(source_paths$f1c_hdl,source_paths$f1c_ldl,source_paths$f1c_vldl,sep="; "),source_paths$f1d,paste(source_paths$f1c_hdl,source_paths$f1c_ldl,source_paths$f1c_vldl,sep="; "),source_paths$f3b_data,paste(source_paths$f3a,source_paths$f3c,sep="; "),source_paths$f4),
  method="native ggplot from saved results/plotting data",stringsAsFactors=FALSE)
 manifest$method[manifest$figure=="Figure 4" & manifest$panel=="B"] <-
-  "Pearson correlation circles and pairwise-complete SCLQT/NMR particle concentration scatterplots"
+  "Pearson correlation circles and matching-subclass |r| dot plot (threshold 0.30)"
 manifest_path <- file.path(dirs["tables"],"combined_figure_source_manifest.csv")
 if (figure_4_only) {
   manifest <- manifest[manifest$figure=="Figure 4",]

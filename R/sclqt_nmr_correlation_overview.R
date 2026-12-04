@@ -234,24 +234,27 @@ build_sclqt_nmr_correlation_overview <- function(dat) {
   }
   special_label <- dplyr::filter(dot_labels, field == "HDL", trait == "S_HDL_P")
   ordinary_labels <- dplyr::filter(dot_labels, !(field == "HDL" & trait == "S_HDL_P"))
+  threshold <- .30
   dots <- ggplot2::ggplot(dot_data, ggplot2::aes(magnitude,offset,colour=field,shape=sign)) +
-    ggplot2::geom_vline(xintercept=.32, linetype="dashed", colour="grey55", linewidth=.4) +
-    ggplot2::geom_point(size=1.55, alpha=.48, stroke=.55) +
-    ggplot2::geom_point(data=dot_labels, size=2.55, stroke=.8) +
+    ggplot2::annotate("rect", xmin=0, xmax=threshold, ymin=-Inf, ymax=Inf, fill="grey93") +
+    ggplot2::geom_vline(xintercept=threshold, linetype="dashed", colour="grey35", linewidth=.5) +
+    ggplot2::geom_point(ggplot2::aes(alpha=magnitude >= threshold), size=1.75, stroke=.65) +
+    ggplot2::geom_point(data=ordinary_labels, size=2.55, stroke=.8) +
+    ggplot2::geom_point(data=special_label, colour="white", size=5.6, stroke=1.4) +
+    ggplot2::geom_point(data=special_label, size=4.2, stroke=1.15) +
     ggplot2::geom_text(data=ordinary_labels, ggplot2::aes(x=label_x,y=label_y,label=trait,hjust=label_hjust),
       inherit.aes=FALSE, colour="black", size=3.05, fontface="bold", family=font) +
-    ggplot2::geom_text(data=special_label, ggplot2::aes(x=label_x+.008,y=label_y-.018,label=trait,hjust=label_hjust),
-      inherit.aes=FALSE, colour="grey45", alpha=.30, size=4.575, fontface="bold", family=font) +
     ggplot2::geom_text(data=special_label, ggplot2::aes(x=label_x,y=label_y,label=trait,hjust=label_hjust),
       inherit.aes=FALSE, colour=family_colors[["HDL"]], size=4.575, fontface="bold", family=font) +
     ggplot2::facet_grid(field_label~.) +
-    ggplot2::scale_x_continuous(limits=c(-.30,1), breaks=c(0,.25,.5,.75,1),
-      labels=c("0","0.25","0.5","0.75","1"), expand=ggplot2::expansion(add=.025)) +
+    ggplot2::scale_x_continuous(limits=c(-.30,1), breaks=c(0,threshold,.5,.75,1),
+      labels=c("0","0.30","0.50","0.75","1"), expand=ggplot2::expansion(add=.025)) +
     ggplot2::scale_y_continuous(limits=c(-.70,.95), breaks=NULL, expand=c(0,0)) +
     ggplot2::scale_colour_manual(values=family_colors, guide="none") +
+    ggplot2::scale_alpha_manual(values=c(`FALSE`=.48, `TRUE`=.78), guide="none") +
     ggplot2::scale_shape_manual(values=c(Positive=16, Negative=1), breaks=c("Positive","Negative")) +
     ggplot2::guides(shape=ggplot2::guide_legend(override.aes=list(colour="grey25",alpha=1,size=2.8))) +
-    ggplot2::labs(title="Correlation strength", subtitle="Matching SCLQT and NMR subclasses",
+    ggplot2::labs(title="Correlation strength", subtitle="Matching SCLQT and NMR subclasses · Shaded: |r| < 0.30",
       x="Pearson |r|", y=NULL, shape=NULL) +
     theme_publication(base_size=10, legend_position="bottom") +
     ggplot2::theme(
@@ -275,5 +278,5 @@ build_sclqt_nmr_correlation_overview <- function(dat) {
         plot.margin=ggplot2::margin(12,14,10,14)
       )
     )
-  list(positive = positive, negative = negative, overview = overview)
+  list(positive = positive, negative = negative, strength = dots, overview = overview)
 }

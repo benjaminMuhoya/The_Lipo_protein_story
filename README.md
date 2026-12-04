@@ -112,8 +112,22 @@ To rebuild the subclass figure on its own, run
 `COMBINED_FIGURE_ONLY=4 Rscript scripts/31_build_combined_manuscript_figures.R`
 from the prepared run directory. It uses the processed NMR data and the
 subclass abundance, cargo enrichment, and particle-number outputs from
-modules 05, 21, and 22. The figure pairs the positive and negative SCLQT–NMR
-circles with nine matched particle-concentration scatterplots.
+modules 05, 21, and 22. The left column contains the abundance donuts and
+lifestyle forest plots. The right column contains the positive and negative
+SCLQT–NMR circles and the matched-subclass Pearson |r| dot plot. The dot plot
+marks strengths below 0.30 and highlights `S_HDL_P`.
+
+### Local publication workspace
+
+Run `python3 scripts/support/prepare_publication_workspace.py VERIFIED_RUN PUBLICATION_FOLDER`
+from the code checkout to set up the private manuscript workspace from a
+verified run. The workspace has runnable scripts under `scripts/`, analysis
+outputs under `results/`, and graphics under `figures/`. Combined figure
+tables and diagnostics are in `results/combined_results/`, and exports are in
+`figures/combined_figures/`. The existing analysis paths resolve to these
+locations, so the same figure command works from the publication folder.
+`results/imported_run_manifest.csv` records the source and checksum of the
+files at import.
 
 The `figures/` directory contains the saved manuscript exports. Rebuilt figures
 are written under `results/combined_manuscript_figures/figures/` for comparison.
